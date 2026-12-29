@@ -295,16 +295,22 @@
   <script>
     const STORAGE_KEY = 'loacheck_v3_clean';
 
-    // 공식 레이드 데이터 3종 (벨가르딘, 세르카, 지평의 성당)
+    // 공식 레이드 데이터 3종 (세르카, 지평의 성당, 벨가르딘)
     const DEFAULT_RAID_CATALOG = [
-      { id: 'belgardin-nm', name: '벨가르딘', difficulty: '나이트메어', minLv: 1790, minCp: 7000, gold: 75000, boundGold: 0 },
-      { id: 'belgardin-hd', name: '벨가르딘', difficulty: '하드', minLv: 1750, minCp: 4500, gold: 46500, boundGold: 15500 },
-      { id: 'belgardin-no', name: '벨가르딘', difficulty: '노말', minLv: 1720, minCp: 2500, gold: 30000, boundGold: 15000 },
-      { id: 'serca-nm', name: '세르카', difficulty: '나이트메어', minLv: 1760, minCp: 5000, gold: 48000, boundGold: 16000 },
-      { id: 'serca-hd', name: '세르카', difficulty: '하드', minLv: 1730, minCp: 3200, gold: 25000, boundGold: 25000 },
-      { id: 'serca-no', name: '세르카', difficulty: '노말', minLv: 1700, minCp: 2000, gold: 10500, boundGold: 31500 },
-      { id: 'cathedral-hd', name: '지평의 성당', difficulty: '하드', minLv: 1700, minCp: 1800, gold: 0, boundGold: 40000 },
-      { id: 'cathedral-no', name: '지평의 성당', difficulty: '노말', minLv: 1680, minCp: 1200, gold: 0, boundGold: 24000 }
+      // 세르카 (Serka)
+      { id: 'serca-nm', name: '세르카', difficulty: '나이트메어', minLv: 1765, minCp: 6900, gold: 48000, boundGold: 16000, moreGold: 20480, tier: '고대악세' },
+      { id: 'serca-ms', name: '세르카', difficulty: '마스터', minLv: 1740, minCp: 4400, gold: 25000, boundGold: 25000, moreGold: 16000, tier: '유물악세' },
+      { id: 'serca-hd', name: '세르카', difficulty: '하드', minLv: 1715, minCp: 2650, gold: 10500, boundGold: 31500, moreGold: 13440, tier: '전설악세' },
+      { id: 'serca-no', name: '세르카', difficulty: '노말', minLv: 1700, minCp: 1250, gold: 0, boundGold: 30000, moreGold: 9600, tier: '영웅장비' },
+      // 지평의 성당 (Cathedral of the Horizon)
+      { id: 'cathedral-ms', name: '지평의 성당', difficulty: '마스터', minLv: 1740, minCp: 3900, gold: 0, boundGold: 50000, moreGold: 16000, tier: '전설장/악' },
+      { id: 'cathedral-hd', name: '지평의 성당', difficulty: '하드', minLv: 1715, minCp: 2350, gold: 0, boundGold: 40000, moreGold: 12800, tier: '영웅장/악' },
+      { id: 'cathedral-no', name: '지평의 성당', difficulty: '노말', minLv: 1700, minCp: 1000, gold: 0, boundGold: 30000, moreGold: 9600, tier: '희귀악세' },
+      // 벨가르딘 (Velgardin)
+      { id: 'belgardin-nm', name: '벨가르딘', difficulty: '나이트메어', minLv: 1790, minCp: 8800, gold: 75000, boundGold: 0, moreGold: 24000, tier: '고대장비' },
+      { id: 'belgardin-ms', name: '벨가르딘', difficulty: '마스터', minLv: 1765, minCp: 5700, gold: 46500, boundGold: 15500, moreGold: 19840, tier: '고대장비' },
+      { id: 'belgardin-hd', name: '벨가르딘', difficulty: '하드', minLv: 1740, minCp: 3400, gold: 25000, boundGold: 25000, moreGold: 16000, tier: '전설장비' },
+      { id: 'belgardin-no', name: '벨가르딘', difficulty: '노말', minLv: 1715, minCp: 2000, gold: 0, boundGold: 40000, moreGold: 12800, tier: '영웅장비' }
     ];
 
     let state = null;
@@ -1237,6 +1243,8 @@
       const targetRaid = raidId === 'ALL' ? null : state.raidCatalog.find(r => r.id === raidId);
 
       const pool = [];
+      let excludedCount = 0;
+
       state.rosters.forEach(r => {
         const top6 = [...(r.characters || [])]
           .sort((a, b) => (Number(b.combatPower || 0) - Number(a.combatPower || 0)) || (Number(b.level || 0) - Number(a.level || 0)))
@@ -1246,8 +1254,18 @@
           const lv = Number(c.level || 0);
           const cp = Number(c.combatPower || 0);
           if (targetRaid) {
-            if (lv < (Number(targetRaid.minLv) || 0)) return;
-            if (cp > 0 && cp < (Number(targetRaid.minCp) || 0)) return;
+            if (lv < (Number(targetRaid.minLv) || 0) || cp < (Number(targetRaid.minCp) || 0)) {
+              excludedCount++;
+              return;
+            }
+          } else {
+            const meetsAny = state.raidCatalog.some(raid =>
+              lv >= (Number(raid.minLv) || 0) && cp >= (Number(raid.minCp) || 0)
+            );
+            if (!meetsAny) {
+              excludedCount++;
+              return;
+            }
           }
           pool.push({
             name: c.name,
@@ -1260,9 +1278,16 @@
         });
       });
 
+      const excludedNoteHtml = excludedCount > 0
+        ? `<div class="col-span-full px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-semibold text-amber-200 flex items-center justify-between">
+            <span>기준컷 미달로 <b class="text-amber-300">${excludedCount}명</b> 제외됨</span>
+            <span class="text-amber-300/80">${targetRaid ? `Lv.${Number(targetRaid.minLv || 0)}+ / 전투력 ${Number(targetRaid.minCp || 0).toLocaleString()}+ 기준` : '최소 입장 레이드 기준'}</span>
+          </div>`
+        : '';
+
       if (pool.length === 0) {
         lastGeneratedPartiesText = '';
-        container.innerHTML = `<div class="col-span-full py-10 text-center text-slate-400">조건을 충족하는 캐릭터가 없습니다. 친구 원정대를 추가하거나 다른 난이도를 선택해 보세요.</div>`;
+        container.innerHTML = excludedNoteHtml + `<div class="col-span-full py-10 text-center text-slate-400">기준컷을 충족하는 캐릭터가 없습니다. 친구 원정대를 추가하거나 다른 난이도를 선택해 보세요.</div>`;
         return;
       }
 
@@ -1293,9 +1318,13 @@
       }
 
       const raidLabel = targetRaid ? `${targetRaid.name} ${targetRaid.difficulty}` : '전체 레이드';
-      const lines = [`=== ${raidLabel} 공격대 편성 (원정대별 상위 6캐릭 / 중복 X) ===`, ''];
+      const lines = [`=== ${raidLabel} 공격대 편성 (원정대별 상위 6캐릭 / 중복 X) ===`];
+      if (excludedCount > 0) {
+        lines.push(`※ 기준컷 미달로 ${excludedCount}명 제외됨`);
+      }
+      lines.push('');
 
-      container.innerHTML = parties.map((p, i) => {
+      container.innerHTML = excludedNoteHtml + parties.map((p, i) => {
         const avgCp = p.members.length ? Math.round(p.totalCp / p.members.length) : 0;
         lines.push(`[${i + 1}번 파티] ${p.members.length}명 / 평균 전투력 ${avgCp.toLocaleString()}`);
         p.members.forEach(m => {
